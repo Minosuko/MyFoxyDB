@@ -1,0 +1,41 @@
+document.addEventListener('DOMContentLoaded', function () {
+  const tree = document.querySelector('[data-tree]');
+
+  document.querySelector('[data-tree-toggle]')?.addEventListener('click', function () {
+    tree?.classList.toggle('visible');
+  });
+
+  document.querySelectorAll('.tree-expander').forEach(function (button) {
+    button.addEventListener('click', function () {
+      button.closest('.tree-database')?.classList.toggle('open');
+    });
+  });
+
+  document.querySelector('[data-tree-collapse]')?.addEventListener('click', function () {
+    document.querySelectorAll('.tree-database').forEach(function (item) {
+      item.classList.remove('open');
+    });
+  });
+
+  document.querySelector('[data-tree-filter]')?.addEventListener('input', function (event) {
+    const query = event.target.value.toLowerCase().trim();
+    document.querySelectorAll('[data-tree-item]').forEach(function (item) {
+      item.hidden = query !== '' && !item.dataset.name.toLowerCase().includes(query);
+    });
+  });
+
+  document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+    form.addEventListener('submit', function (event) {
+      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+    });
+  });
+
+  document.querySelectorAll('.sql-card textarea').forEach(function (textarea) {
+    textarea.addEventListener('keydown', function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        textarea.form.requestSubmit(textarea.form.querySelector('[value="run_sql"]'));
+      }
+    });
+  });
+});
