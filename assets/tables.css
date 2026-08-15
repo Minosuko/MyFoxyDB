@@ -1,2 +1,3 @@
-.database-tables .actions{min-width:390px}.actions form{display:inline;margin-right:12px}.actions form:last-child{margin-right:0}
-.copy-form{align-items:center;display:flex;flex-wrap:wrap;gap:8px}.copy-form input[type=checkbox]{margin-right:2px}.copy-form .check{font-size:12px;white-space:nowrap}.badge{background:#e8edf0;border-radius:3px;color:#697984;display:inline-block;font-size:11px;font-weight:bold;padding:4px 9px}.badge.unsupported{background:#f0ebeb;color:#9f7d7d}
+.database-tables .actions{min-width:390px}.actions form{display:inline-flex}.copy-form input[type=checkbox]{margin-right:2px}.copy-form .check{white-space:nowrap}
+
+@media(max-width:600px){.database-tables .actions{min-width:350px}}

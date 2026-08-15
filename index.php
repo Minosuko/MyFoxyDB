@@ -163,6 +163,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash("Index {$name} was dropped.");
             redirect(context_url('structure', $database, $table));
         }
+        if ($action === 'add_column') {
+            if ($table === null) throw new RuntimeException('Select a table first.');
+            $name = require_identifier($_POST['name'] ?? '', 'Column name');
+            $allowedTypes = ['TINYINT', 'INT', 'BIGINT', 'FLOAT', 'DOUBLE', 'REAL', 'BOOLEAN', 'VARCHAR', 'TEXT', 'LONGTEXT', 'BINARY', 'BLOB', 'TIMESTAMP', 'DATETIME', 'UUID'];
+            $type = strtoupper((string) ($_POST['type'] ?? 'VARCHAR'));
+            if (!in_array($type, $allowedTypes, true)) throw new RuntimeException("Unsupported column type: {$type}.");
+            $length = trim((string) ($_POST['length'] ?? ''));
+            if ($length !== '') {
+                if (!in_array($type, ['VARCHAR', 'BINARY'], true) || filter_var($length, FILTER_VALIDATE_INT) === false || (int) $length < 1 || (int) $length > 65535) throw new RuntimeException("Invalid length.");
+                $type .= '(' . (int) $length . ')';
+            }
+            $def = quote_identifier($name) . ' ' . $type;
+            $def .= isset($_POST['nullable']) ? ' NULL' : ' NOT NULL';
+            if (isset($_POST['primary'])) $def .= ' PRIMARY KEY';
+            elseif (isset($_POST['unique'])) $def .= ' UNIQUE';
+            elseif (isset($_POST['indexed'])) $def .= ' INDEX';
+            if (isset($_POST['auto'])) $def .= ' AUTO_INCREMENT';
+            $db->query('ALTER TABLE ' . quote_identifier($database) . '.' . quote_identifier($table) . ' ADD COLUMN ' . $def);
+            flash("Column {$name} was added.");
+            redirect(context_url('structure', $database, $table));
+        }
+        if ($action === 'drop_column') {
+            if ($table === null) throw new RuntimeException('Select a table first.');
+            $col = require_identifier($_POST['col'] ?? '', 'Column name');
+            $db->query('ALTER TABLE ' . quote_identifier($database) . '.' . quote_identifier($table) . ' DROP COLUMN ' . quote_identifier($col));
+            flash("Column {$col} was dropped.");
+            redirect(context_url('structure', $database, $table));
+        }
+        if ($action === 'rename_column') {
+            if ($table === null) throw new RuntimeException('Select a table first.');
+            $col = require_identifier($_POST['col'] ?? '', 'Old column name');
+            $newName = require_identifier($_POST['new_name'] ?? '', 'New column name');
+            $db->query('ALTER TABLE ' . quote_identifier($database) . '.' . quote_identifier($table) . ' RENAME COLUMN ' . quote_identifier($col) . ' TO ' . quote_identifier($newName));
+            flash("Column {$col} was renamed to {$newName}.");
+            redirect(context_url('structure', $database, $table));
+        }
+        if ($action === 'rename_index') {
+            if ($table === null) throw new RuntimeException('Select a table first.');
+            $oldName = require_identifier($_POST['old_name'] ?? '', 'Old index name');
+            $newName = require_identifier($_POST['new_name'] ?? '', 'New index name');
+            $db->query('ALTER TABLE ' . quote_identifier($database) . '.' . quote_identifier($table) . ' RENAME INDEX ' . quote_identifier($oldName) . ' TO ' . quote_identifier($newName));
+            flash("Index {$oldName} was renamed to {$newName}.");
+            redirect(context_url('structure', $database, $table));
+        }
         if ($action === 'copy_table') {
             if ($table === null) throw new RuntimeException('Select a table first.');
             $newName = require_identifier($_POST['new_name'] ?? '', 'New table name');
@@ -252,6 +296,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash(ucfirst(str_replace('_table', '', $action)) . " completed for {$table}.");
             redirect($action === 'drop_table' ? context_url('database', $database) : $return);
         }
+        if ($action === 'begin_transaction') {
+            $db->query('BEGIN');
+            flash('Transaction started.');
+            redirect($return);
+        }
+        if ($action === 'commit_transaction') {
+            $db->query('COMMIT');
+            flash('Transaction committed.');
+            redirect($return);
+        }
+        if ($action === 'rollback_transaction') {
+            $db->query('ROLLBACK');
+            flash('Transaction rolled back.');
+            redirect($return);
+        }
+        if ($action === 'create_role') {
+            $name = require_identifier($_POST['role'] ?? '', 'Role name');
+            $db->query('CREATE ROLE ' . quote_identifier($name));
+            flash("Role {$name} was created.");
+            redirect($return);
+        }
+        if ($action === 'drop_role') {
+            $name = require_identifier($_POST['role'] ?? '', 'Role name');
+            $db->query('DROP ROLE ' . quote_identifier($name));
+            flash("Role {$name} was dropped.");
+            redirect($return);
+        }
+        if ($action === 'grant_privilege') {
+            $privilege = strtoupper((string) ($_POST['privilege'] ?? ''));
+            $privDb = (string) ($_POST['priv_db'] ?? '*');
+            $grantee = require_identifier($_POST['grantee'] ?? '', 'Grantee');
+            $db->query('GRANT ' . $privilege . ' ON ' . quote_identifier($privDb) . '.* TO ' . quote_identifier($grantee));
+            flash("Privilege {$privilege} was granted to {$grantee}.");
+            redirect($return);
+        }
+        if ($action === 'grant_role') {
+            $role = require_identifier($_POST['role'] ?? '', 'Role name');
+            $grantee = require_identifier($_POST['grantee'] ?? '', 'Grantee');
+            $db->query('GRANT ' . quote_identifier($role) . ' TO ' . quote_identifier($grantee));
+            flash("Role {$role} was granted to {$grantee}.");
+            redirect($return);
+        }
+        if ($action === 'revoke_role') {
+            $role = require_identifier($_POST['role'] ?? '', 'Role name');
+            $grantee = require_identifier($_POST['grantee'] ?? '', 'Grantee');
+            $db->query('REVOKE ' . quote_identifier($role) . ' FROM ' . quote_identifier($grantee));
+            flash("Role {$role} was revoked from {$grantee}.");
+            redirect($return);
+        }
+        if ($action === 'create_policy') {
+            if ($table === null) throw new RuntimeException('Select a table first.');
+            $name = require_identifier($_POST['policy'] ?? '', 'Policy name');
+            $operation = strtoupper((string) ($_POST['operation'] ?? 'ALL'));
+            $expression = (string) ($_POST['expression'] ?? 'TRUE');
+            $db->query('CREATE POLICY ' . quote_identifier($name) . ' ON ' . quote_identifier($database) . '.' . quote_identifier($table) . ' FOR ' . $operation . ' USING (' . $expression . ')');
+            flash("Policy {$name} was created.");
+            redirect(context_url('structure', $database, $table));
+        }
+        if ($action === 'drop_policy') {
+            if ($table === null) throw new RuntimeException('Select a table first.');
+            $name = require_identifier($_POST['policy'] ?? '', 'Policy name');
+            $db->query('DROP POLICY ' . quote_identifier($name) . ' ON ' . quote_identifier($database) . '.' . quote_identifier($table));
+            flash("Policy {$name} was dropped.");
+            redirect(context_url('structure', $database, $table));
+        }
         throw new RuntimeException('Unknown action.');
     } catch (Throwable $exception) {
         if (($_POST['action'] ?? '') === 'login') $loginError = error_message($exception);
@@ -335,7 +444,15 @@ try {
             $name = (string) $row['database'];
             echo '<tr><td><a class="object-link" href="' . h(context_url('database', $name)) . '">' . nav_icon('database') . h($name) . '</a></td><td>' . count($navigation[$name]) . '</td><td class="actions"><a href="' . h(context_url('database', $name)) . '">Structure</a><a href="' . h(context_url('sql', $name)) . '">SQL</a></td></tr>';
         }
-        echo '</tbody></table></div></section><section class="card form-card"><header><h2>Create database</h2></header><form method="post" class="inline-form"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input name="name" placeholder="Database name" required><button class="primary-button" name="action" value="create_database">Create</button></form></section>';
+        echo '</tbody></table></div></section><section class="card form-card"><header><h2>Create database</h2></header><form method="post" class="inline-form"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input name="name" placeholder="Database name" required><button class="primary-button" name="action" value="create_database">Create</button></form></section><section class="card"><header><h2>Roles</h2></header><div class="table-scroll"><table class="data-table"><thead><tr><th>Role</th><th>Action</th></tr></thead><tbody>';
+        try {
+            $roleRows = $db->query('SELECT role_name FROM foxydb.roles')->rows;
+            foreach ($roleRows as $r) {
+                $rn = h((string) $r['role_name']);
+                echo '<tr><td>' . $rn . '</td><td class="row-actions"><form method="post" data-confirm="Drop role ' . $rn . '?"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="role" value="' . $rn . '"><input type="hidden" name="return" value="' . h(context_url('server')) . '"><button class="danger-link" name="action" value="drop_role">Drop</button></form></td></tr>';
+            }
+        } catch (Throwable) {}
+        echo '</tbody></table></div></section><section class="card form-card"><header><h2>Create role</h2></header><form method="post" class="inline-form"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="return" value="' . h(context_url('server')) . '"><input name="role" placeholder="Role name" required><button class="primary-button" name="action" value="create_role">Create</button></form></section><section class="card form-card"><header><h2>Grant privilege</h2></header><form method="post" class="inline-form"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="return" value="' . h(context_url('server')) . '"><select name="privilege"><option>ALL</option><option>SELECT</option><option>INSERT</option><option>UPDATE</option><option>DELETE</option><option>CREATE</option><option>DROP</option><option>ALTER</option><option>INDEX</option><option>CONNECT</option><option>SHOW</option><option>TRUNCATE</option></select><input name="priv_db" placeholder="Database" value="*" style="width:100px"><input name="grantee" placeholder="Grantee" required><button class="primary-button" name="action" value="grant_privilege">Grant</button></form></section><section class="card form-card"><header><h2>Grant role</h2></header><form method="post" class="inline-form"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="return" value="' . h(context_url('server')) . '"><input name="role" placeholder="Role name" required><input name="grantee" placeholder="Grantee" required><button class="primary-button" name="action" value="grant_role">Grant</button></form></section>';
     } elseif ($page === 'variables') {
         [$columns, $rows] = query_rows($db, 'SHOW GLOBAL VARIABLES');
         echo '<section class="card"><header><h2>Global variables</h2><span>Runtime and persistent settings</span></header>'; render_data_table($columns, $rows); echo '</section>';
@@ -385,7 +502,7 @@ try {
         echo '</tbody></table></div><div class="form-actions"><button class="primary-button" name="action" value="create_table">Save</button></div></form></section>';
     } elseif ($page === 'sql') {
         $sql = (string) ($_SESSION['sql_text'] ?? ($table !== null ? 'SELECT * FROM ' . quote_identifier($table) . ' LIMIT 100' : ($database !== null ? 'SHOW TABLES' : 'SHOW DATABASES')));
-        echo '<section class="card sql-card"><header><h2>Run SQL query</h2><span>FoxyDB accepts one statement per request.</span></header><form method="post"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database ?? '') . '"><input type="hidden" name="table" value="' . h($table ?? '') . '"><input type="hidden" name="return" value="' . h(context_url('sql', $database, $table)) . '"><textarea name="sql" spellcheck="false">' . h($sql) . '</textarea><div class="form-actions"><span>Press Ctrl+Enter to run</span><button class="primary-button" name="action" value="run_sql">Go</button></div></form></section>';
+        echo '<section class="card sql-card"><header><h2>Run SQL query</h2><span>FoxyDB accepts one statement per request.</span></header><form method="post"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database ?? '') . '"><input type="hidden" name="table" value="' . h($table ?? '') . '"><input type="hidden" name="return" value="' . h(context_url('sql', $database, $table)) . '"><textarea name="sql" spellcheck="false">' . h($sql) . '</textarea><div class="form-actions"><span>Press Ctrl+Enter to run</span><button class="primary-button" name="action" value="run_sql">Go</button></div></form></section><section class="card form-card"><header><h2>Transactions</h2></header><div class="form-section" style="display:flex;gap:10px"><form method="post"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database ?? '') . '"><input type="hidden" name="table" value="' . h($table ?? '') . '"><input type="hidden" name="return" value="' . h(context_url('sql', $database, $table)) . '"><button class="secondary-button" name="action" value="begin_transaction">BEGIN</button></form><form method="post"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database ?? '') . '"><input type="hidden" name="table" value="' . h($table ?? '') . '"><input type="hidden" name="return" value="' . h(context_url('sql', $database, $table)) . '"><button class="secondary-button" name="action" value="commit_transaction">COMMIT</button></form><form method="post"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database ?? '') . '"><input type="hidden" name="table" value="' . h($table ?? '') . '"><input type="hidden" name="return" value="' . h(context_url('sql', $database, $table)) . '"><button class="danger-button" name="action" value="rollback_transaction">ROLLBACK</button></form></div></section>';
         $result = $_SESSION['query_result'] ?? null; unset($_SESSION['query_result']); if (is_array($result)) render_result($result);
         echo '<section class="card form-card"><header><h2>Import SQL</h2><span>Upload one FoxyDB SQL statement, maximum 1 MiB.</span></header><form method="post" enctype="multipart/form-data" class="inline-form"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database ?? '') . '"><input type="hidden" name="table" value="' . h($table ?? '') . '"><input type="hidden" name="return" value="' . h(context_url('sql', $database, $table)) . '"><input type="file" name="sql_file" accept=".sql,text/plain" required><button class="secondary-button" name="action" value="import_sql">Import</button></form></section>';
     } elseif ($table !== null) {
@@ -425,15 +542,35 @@ try {
             echo '</div></section>';
             if ($identity === []) echo '<div class="notice warning"><strong>Row editing disabled</strong><span>Add a primary or unique index to identify individual rows safely.</span></div>';
         } elseif ($page === 'structure') {
-            echo '<section class="card"><header><h2>Columns</h2><span>' . count($schema['columns']) . ' column(s)</span></header>'; render_data_table(['column','type','nullable','key','default','auto_increment'], $schema['columns']); echo '</section><section class="card"><header><h2>Indexes</h2></header><div class="table-scroll"><table class="data-table"><thead><tr><th>Name</th><th>Column</th><th>Sequence</th><th>Unique</th><th>Primary</th><th>Action</th></tr></thead><tbody>';
+            echo '<section class="card"><header><h2>Columns</h2><span>' . count($schema['columns']) . ' column(s)</span></header><div class="table-scroll"><table class="data-table"><thead><tr><th>Name</th><th>Type</th><th>Nullable</th><th>Key</th><th>Default</th><th>Auto</th><th>Action</th></tr></thead><tbody>';
+            foreach ($schema['columns'] as $col) {
+                echo '<tr><td>' . h($col['column']) . '</td><td>' . h($col['type']) . '</td><td>' . h($col['nullable']) . '</td><td>' . h($col['key'] ?? '') . '</td><td>' . h($col['default']) . '</td><td>' . h($col['auto_increment']) . '</td><td class="row-actions">';
+                echo '<form method="post" data-confirm="Drop column ' . h($col['column']) . '?"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database) . '"><input type="hidden" name="table" value="' . h($table) . '"><input type="hidden" name="col" value="' . h($col['column']) . '"><button class="danger-link" name="action" value="drop_column">Drop</button></form>';
+                echo '<form method="post" style="display:inline-flex;gap:4px"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database) . '"><input type="hidden" name="table" value="' . h($table) . '"><input type="hidden" name="col" value="' . h($col['column']) . '"><input name="new_name" placeholder="rename" size="8" required style="padding:2px 4px;width:80px"><button class="link-button" name="action" value="rename_column">Rename</button></form>';
+                echo '</td></tr>';
+            }
+            echo '</tbody></table></div></section><section class="card form-card"><header><h2>Add column</h2></header><form method="post"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database) . '"><input type="hidden" name="table" value="' . h($table) . '"><div class="form-section" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end"><label class="field">Name<input name="name" required></label><label class="field">Type<select name="type">';
+            foreach (['BIGINT','INT','TINYINT','VARCHAR','TEXT','LONGTEXT','BOOLEAN','FLOAT','DOUBLE','REAL','TIMESTAMP','DATETIME','UUID','BINARY','BLOB'] as $t) echo '<option>' . $t . '</option>';
+            echo '</select></label><label class="field" style="max-width:80px">Length<input name="length" inputmode="numeric" style="width:70px"></label><label class="check"><input type="checkbox" name="nullable" checked> Null</label><label class="check"><input type="checkbox" name="primary"> Pri</label><label class="check"><input type="checkbox" name="unique"> Uni</label><label class="check"><input type="checkbox" name="indexed"> Idx</label><label class="check"><input type="checkbox" name="auto"> A_I</label></div><div class="form-actions"><button class="primary-button" name="action" value="add_column">Add</button></div></form></section><section class="card"><header><h2>Indexes</h2></header><div class="table-scroll"><table class="data-table"><thead><tr><th>Name</th><th>Column</th><th>Sequence</th><th>Unique</th><th>Primary</th><th>Action</th></tr></thead><tbody>';
             foreach ($schema['indexes'] as $index) {
-                echo '<tr><td>' . h($index['index']) . '</td><td>' . h($index['column']) . '</td><td>' . h($index['sequence']) . '</td><td>' . h($index['unique']) . '</td><td>' . h($index['primary']) . '</td><td>';
-                if (!$index['primary'] && (int) $index['sequence'] === 1) echo '<form method="post" data-confirm="Drop this index?"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database) . '"><input type="hidden" name="table" value="' . h($table) . '"><input type="hidden" name="index" value="' . h($index['index']) . '"><button class="danger-link" name="action" value="drop_index">Drop</button></form>';
+                echo '<tr><td>' . h($index['index']) . '</td><td>' . h($index['column']) . '</td><td>' . h($index['sequence']) . '</td><td>' . h($index['unique']) . '</td><td>' . h($index['primary']) . '</td><td class="row-actions">';
+                if (!$index['primary'] && (int) $index['sequence'] === 1) {
+                    echo '<form method="post" data-confirm="Drop this index?"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database) . '"><input type="hidden" name="table" value="' . h($table) . '"><input type="hidden" name="index" value="' . h($index['index']) . '"><button class="danger-link" name="action" value="drop_index">Drop</button></form>';
+                    echo '<form method="post" style="display:inline-flex;gap:4px"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database) . '"><input type="hidden" name="table" value="' . h($table) . '"><input type="hidden" name="old_name" value="' . h($index['index']) . '"><input name="new_name" placeholder="rename" size="8" required style="padding:2px 4px;width:80px"><button class="link-button" name="action" value="rename_index">Rename</button></form>';
+                }
                 echo '</td></tr>';
             }
             echo '</tbody></table></div></section><section class="card form-card"><header><h2>Create index</h2></header><form method="post" class="index-form"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database) . '"><input type="hidden" name="table" value="' . h($table) . '"><label class="field">Name<input name="name" required></label><fieldset><legend>Columns</legend>';
             foreach ($schema['columns'] as $column) echo '<label class="check"><input type="checkbox" name="columns[]" value="' . h($column['column']) . '"> ' . h($column['column']) . '</label>';
-            echo '</fieldset><label class="check"><input type="checkbox" name="unique"> Unique</label><button class="primary-button" name="action" value="create_index">Create index</button></form></section>';
+            echo '</fieldset><label class="check"><input type="checkbox" name="unique"> Unique</label><button class="primary-button" name="action" value="create_index">Create index</button></form></section><section class="card"><header><h2>Policies</h2></header><div class="table-scroll"><table class="data-table"><thead><tr><th>Name</th><th>Operation</th><th>Expression</th><th>Action</th></tr></thead><tbody>';
+        try {
+            $policyRows = $db->query('SELECT policy_name, operation, expression_sql FROM foxydb.policies WHERE database_name = ? AND table_name = ?', [$database, $table])->rows;
+            foreach ($policyRows as $p) {
+                $pn = h((string) $p['policy_name']);
+                echo '<tr><td>' . $pn . '</td><td>' . h($p['operation']) . '</td><td>' . h($p['expression_sql']) . '</td><td class="row-actions"><form method="post" data-confirm="Drop policy ' . $pn . '?"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database) . '"><input type="hidden" name="table" value="' . h($table) . '"><input type="hidden" name="policy" value="' . $pn . '"><button class="danger-link" name="action" value="drop_policy">Drop</button></form></td></tr>';
+            }
+        } catch (Throwable) {}
+        echo '</tbody></table></div></section><section class="card form-card"><header><h2>Create policy</h2></header><form method="post"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="db" value="' . h($database) . '"><input type="hidden" name="table" value="' . h($table) . '"><div class="form-section" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end"><label class="field">Name<input name="policy" required></label><label class="field">Operation<select name="operation"><option>ALL</option><option>SELECT</option><option>INSERT</option><option>UPDATE</option><option>DELETE</option></select></label><label class="field grow" style="flex:1;min-width:200px">Expression<input name="expression" value="TRUE" placeholder="column = value" required></label></div><div class="form-actions"><button class="primary-button" name="action" value="create_policy">Create</button></div></form></section>';
         } elseif (in_array($page, ['insert', 'edit', 'copy'], true)) {
             $row = [];
             $locator = '';

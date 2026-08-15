@@ -1,6 +1,7 @@
 # MyFoxyDB
 
-MyFoxyDB is a PHP-FPM web administration interface for FoxyDB, inspired by the workflow of phpMyAdmin.
+MyFoxyDB is a PHP-FPM web administration interface for FoxyDB, inspired by the workflow of phpMyAdmin. It connects through `../library` and does not start, embed, or manage the FoxyDB daemon.
+
 ## Deploy
 
 1. Copy `config/config.sample.php` to `config/config.php` and set the endpoint and TLS CA if using certificate verification.

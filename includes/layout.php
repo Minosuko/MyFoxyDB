@@ -13,13 +13,14 @@ function render_header(string $title, array $config, array $navigation, ?string 
     $server = $_SESSION['connection']['host'] . ':' . $_SESSION['connection']['port'];
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         . '<title>' . strip_tags(h($title)) . ' - ' . h($app) . '</title><link rel="stylesheet" href="assets/app.css"><link rel="stylesheet" href="assets/tables.css"></head><body>';
-    echo '<header class="mobile-header"><button class="tree-toggle" type="button" data-tree-toggle>Menu</button><a href="index.php" class="mobile-brand">' . h($app) . '</a></header>';
-    echo '<aside class="navigation" data-tree><div class="logo"><a href="index.php"><span class="fox">F</span><strong>MyFoxy</strong><em>DB</em></a></div>'
-        . '<div class="tree-tools"><a href="index.php" title="Home">' . nav_icon('home') . '</a><button type="button" data-tree-collapse title="Collapse all">' . nav_icon('collapse') . '</button></div>'
-        . '<div class="filter"><input type="search" placeholder="Filter databases" data-tree-filter></div><nav class="db-tree">';
+    echo '<header class="mobile-header"><button class="tree-toggle" type="button" data-tree-toggle aria-controls="database-navigation" aria-expanded="false">Menu</button><a href="index.php" class="mobile-brand">' . h($app) . '</a></header>';
+    echo '<button class="nav-backdrop" type="button" data-tree-backdrop aria-label="Close navigation"></button>';
+    echo '<aside class="navigation" id="database-navigation" data-tree><div class="logo"><a href="index.php"><span class="fox">F</span><strong>MyFoxy</strong><em>DB</em></a></div>'
+        . '<div class="tree-tools"><a href="index.php" title="Home" aria-label="Home">' . nav_icon('home') . '</a><button type="button" data-tree-collapse title="Collapse all" aria-label="Collapse all databases">' . nav_icon('collapse') . '</button></div>'
+        . '<div class="filter"><input type="search" placeholder="Filter databases" aria-label="Filter databases" data-tree-filter></div><nav class="db-tree" aria-label="Databases">';
     foreach ($navigation as $databaseName => $tables) {
         $open = $database === $databaseName;
-        echo '<section class="tree-database' . ($open ? ' open' : '') . '" data-tree-item data-name="' . h($databaseName) . '"><div><button type="button" class="tree-expander" aria-label="Toggle">+</button>'
+        echo '<section class="tree-database' . ($open ? ' open' : '') . '" data-tree-item data-name="' . h($databaseName) . '"><div><button type="button" class="tree-expander" aria-label="Toggle ' . h($databaseName) . ' tables" aria-expanded="' . ($open ? 'true' : 'false') . '">+</button>'
             . '<a href="' . h(context_url('database', $databaseName)) . '">' . nav_icon('database') . '<span>' . h($databaseName) . '</span></a></div><ul>';
         foreach ($tables as $tableName) {
             echo '<li data-tree-item data-name="' . h($databaseName . ' ' . $tableName) . '"><a class="' . ($table === $tableName ? 'active' : '') . '" href="' . h(context_url('browse', $databaseName, $tableName)) . '">' . nav_icon('table') . h($tableName) . '</a></li>';
@@ -49,7 +50,7 @@ function render_tabs(?string $database, ?string $table, string $page): void
     ]);
     echo '<nav class="tabs">';
     foreach ($tabs as $route => [$label, $icon]) {
-        echo '<a class="' . ($page === $route ? 'active' : '') . '" href="' . h(context_url($route, $database, $table)) . '">' . nav_icon($icon) . h($label) . '</a>';
+        echo '<a class="' . ($page === $route ? 'active' : '') . '"' . ($page === $route ? ' aria-current="page"' : '') . ' href="' . h(context_url($route, $database, $table)) . '">' . nav_icon($icon) . h($label) . '</a>';
     }
     echo '</nav>';
 }
