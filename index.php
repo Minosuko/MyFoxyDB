@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $settings = [
                 'host' => trim((string) ($_POST['host'] ?? '')),
                 'port' => (int) ($_POST['port'] ?? 0),
-                'ssl_mode' => strtoupper((string) ($_POST['ssl_mode'] ?? 'REQUIRED')),
+                'ssl_mode' => strtoupper((string) ($_POST['ssl_mode'] ?? 'DISABLED')),
                 'ssl_ca' => $config['ssl_ca'],
                 'username' => trim((string) ($_POST['username'] ?? '')),
                 'password' => (string) ($_POST['password'] ?? ''),

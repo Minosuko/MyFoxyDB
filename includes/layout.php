@@ -70,8 +70,9 @@ function render_login(array $config, ?string $error = null): void
         . '<label>Server<div class="joined"><input name="host" value="' . h($_POST['host'] ?? $config['host']) . '" required><input name="port" type="number" min="1" max="65535" value="' . h($_POST['port'] ?? $config['port']) . '" required></div></label>'
         . '<label>Username<input name="username" value="' . h($_POST['username'] ?? '') . '" autocomplete="username" required autofocus></label>'
         . '<label>Password<input name="password" type="password" autocomplete="current-password" required></label><label>SSL mode<select name="ssl_mode">';
-    foreach (['REQUIRED', 'VERIFY_CA', 'VERIFY_IDENTITY'] as $mode) {
-        echo '<option' . ($mode === ($_POST['ssl_mode'] ?? $config['ssl_mode']) ? ' selected' : '') . '>' . $mode . '</option>';
+    foreach (['DISABLED', 'REQUIRED', 'VERIFY_CA', 'VERIFY_IDENTITY'] as $mode) {
+        $label = $mode === 'DISABLED' ? 'DISABLED (plaintext)' : $mode;
+        echo '<option value="' . $mode . '"' . ($mode === ($_POST['ssl_mode'] ?? $config['ssl_mode']) ? ' selected' : '') . '>' . $label . '</option>';
     }
     echo '</select></label><button class="primary-button">Log in</button></form><p class="login-help">PHP-FPM connects to FoxyDB using the official PHP library.</p></main></body></html>';
 }
