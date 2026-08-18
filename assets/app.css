@@ -155,21 +155,39 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tree-database li a:hover { background: rgba(255,255,255,.06); color: #fff; }
 .tree-database li a.active { background: rgba(229,107,50,.15); color: #ffb28e; font-weight: 600; }
 
-/* Lightweight CSS icons */
-.icon { display: inline-block; flex: 0 0 auto; height: 14px; position: relative; width: 14px; }
-.icon::before { border: 1.5px solid currentColor; content: ""; inset: 2px; position: absolute; }
-.icon-home::before { border-radius: 2px; transform: rotate(45deg); }
-.icon-collapse::before { border-width: 0 0 1.5px 1.5px; height: 7px; left: 3px; top: 1px; transform: rotate(-45deg); width: 7px; }
-.icon-database::before { border-radius: 50%; box-shadow: 0 3px 0 -1px currentColor, 0 6px 0 -1px currentColor; height: 4px; inset: 1px; }
-.icon-table::before { border-radius: 1px; box-shadow: inset 0 3px 0 currentColor; }
-.icon-server::before { border-radius: 2px; box-shadow: inset 0 3px 0 transparent, 0 3px 0 -1px currentColor; }
-.icon-browse::before, .icon-search::before { border-radius: 50%; height: 7px; width: 7px; }
-.icon-browse::after, .icon-search::after { background: currentColor; content: ""; height: 1.5px; position: absolute; right: 1px; top: 10px; transform: rotate(45deg); width: 5px; }
-.icon-structure::before { box-shadow: 4px 4px 0 -2px var(--surface), 4px 4px 0 -1px currentColor; height: 5px; width: 5px; }
-.icon-sql::before { border: 0; content: ">_"; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; inset: -1px auto auto 0; }
-.icon-insert::before { border: 0; content: "+"; font-size: 20px; font-weight: 500; inset: -8px auto auto 1px; }
-.icon-export::before { border-width: 0 1.5px 1.5px 0; height: 6px; left: 4px; top: 2px; transform: rotate(45deg); width: 6px; }
-.icon-operations::before, .icon-variables::before { border-radius: 50%; }
+/* Google Symbols icons (Material Symbols Outlined, Apache 2.0) */
+@font-face {
+  font-family: 'Google Symbols';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url('fonts/material-symbols-outlined.woff2') format('woff2');
+}
+.icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  font-family: 'Google Symbols';
+  font-feature-settings: 'liga';
+  font-size: 18px;
+  font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+  line-height: 1;
+  vertical-align: middle;
+}
+.icon-home::before { content: 'home'; }
+.icon-collapse::before { content: 'collapse_all'; }
+.icon-database::before { content: 'database'; }
+.icon-table::before { content: 'table'; }
+.icon-server::before { content: 'dns'; }
+.icon-browse::before { content: 'table_rows'; }
+.icon-structure::before { content: 'account_tree'; }
+.icon-sql::before { content: 'terminal'; }
+.icon-search::before { content: 'search'; }
+.icon-insert::before { content: 'add'; }
+.icon-export::before { content: 'download'; }
+.icon-operations::before { content: 'build'; }
+.icon-variables::before { content: 'tune'; }
+.breadcrumbs .icon { font-size: 15px; }
+.object-link .icon { font-size: 16px; }
 
 /* Workspace header */
 .workspace { margin-left: var(--nav-width); min-height: 100vh; }
